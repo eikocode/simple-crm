@@ -1,13 +1,13 @@
 # Simple CRM
 
-A lightweight, self-hosted CRM system for managing contacts and companies with relationship tracking.
+A lightweight CRM system for managing contacts and companies with relationship tracking. Built with React and Supabase.
 
 ## Tech Stack
 
 - **Frontend**: React 18 with Vite, React Router, TailwindCSS
-- **Backend**: Node.js with Express.js
-- **Database**: SQLite with Prisma ORM
-- **Authentication**: Express sessions with bcrypt password hashing
+- **Backend**: Supabase (PostgreSQL + Auth + Auto-generated API)
+- **Authentication**: Supabase Auth (JWT-based)
+- **Data Security**: Row Level Security (RLS) policies
 
 ## Features
 
@@ -26,129 +26,105 @@ A lightweight, self-hosted CRM system for managing contacts and companies with r
 ### Prerequisites
 
 - Node.js 18+ and npm
+- Supabase account (free tier available at [supabase.com](https://supabase.com))
 
-### Setup
+### 1. Supabase Setup
 
-1. Clone the repository and navigate to the project directory:
+1. Create a new project at [supabase.com](https://supabase.com)
+2. Go to **SQL Editor** in the Supabase Dashboard
+3. Run the schema migration:
+   - Copy the contents of `supabase/migrations/001_initial_schema.sql`
+   - Paste and execute in the SQL Editor
+4. Go to **Settings > API** and copy your:
+   - Project URL
+   - `anon` public key
+
+### 2. Environment Configuration
+
+Create a `.env.local` file in the `client/` directory:
 
 ```bash
-cd simple-crm
+cd client
+cp ../.env.example .env.local
 ```
 
-2. Run the setup script:
+Edit `.env.local` with your Supabase credentials:
 
 ```bash
-chmod +x scripts/setup.sh
-./scripts/setup.sh
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key-here
 ```
 
-Or set up manually:
+### 3. Install and Run
 
 ```bash
-# Install all dependencies
-npm run install:all
+# Install dependencies
+cd client
+npm install
 
-# Set up the database
-cd server
-cp ../.env.example .env
-npx prisma db push
-node prisma/seed.js
-cd ..
-```
-
-3. Start the development servers:
-
-```bash
+# Start development server
 npm run dev
 ```
 
-4. Open http://localhost:5173 in your browser
-
-### Demo Credentials
-
-After running the seed script, you can log in with:
-
-- **Email**: demo@example.com
-- **Password**: demo1234
+Open http://localhost:5173 in your browser.
 
 ## Project Structure
 
 ```
 simple-crm/
-├── package.json          # Root package with scripts
-├── server/               # Express backend
+├── client/                 # React frontend
 │   ├── src/
-│   │   ├── index.js      # Entry point
-│   │   ├── config/       # Database config
-│   │   ├── middleware/   # Auth & validation
-│   │   ├── routes/       # API routes
-│   │   └── services/     # Business logic
-│   └── prisma/
-│       ├── schema.prisma # Database schema
-│       └── seed.js       # Sample data
-├── client/               # React frontend
-│   ├── src/
-│   │   ├── api/          # API client
-│   │   ├── components/   # Reusable components
-│   │   ├── context/      # Auth context
-│   │   └── pages/        # Page components
-│   └── vite.config.js
-└── scripts/
-    └── setup.sh          # Setup script
+│   │   ├── api/           # Supabase API functions
+│   │   ├── components/    # Reusable components
+│   │   ├── context/       # Auth context
+│   │   ├── lib/           # Supabase client
+│   │   └── pages/         # Page components
+│   └── ...
+├── supabase/
+│   └── migrations/        # Database schema SQL
+└── docs/
+    └── ARCHITECTURE.md    # System architecture
 ```
 
-## API Endpoints
+## Database Schema
 
-### Authentication
-- `POST /api/auth/register` - Create account
-- `POST /api/auth/login` - Log in
-- `POST /api/auth/logout` - Log out
-- `GET /api/auth/me` - Get current user
+The application uses four main tables:
 
-### Contacts
-- `GET /api/contacts` - List contacts (supports `page`, `limit`, `search` params)
-- `GET /api/contacts/:id` - Get contact details
-- `POST /api/contacts` - Create contact
-- `PUT /api/contacts/:id` - Update contact
-- `DELETE /api/contacts/:id` - Delete contact
+- **profiles** - User profile data (extends Supabase auth.users)
+- **companies** - Company information
+- **contacts** - Contact information with optional company link
+- **interactions** - Activity log (calls, emails, meetings, notes)
 
-### Companies
-- `GET /api/companies` - List companies (supports `page`, `limit`, `search` params)
-- `GET /api/companies/:id` - Get company details with contacts
-- `POST /api/companies` - Create company
-- `PUT /api/companies/:id` - Update company
-- `DELETE /api/companies/:id` - Delete company
+All data is isolated per user through Row Level Security (RLS) policies.
 
-### Interactions
-- `GET /api/interactions` - List interactions (supports `contactId`, `companyId` filters)
-- `POST /api/interactions` - Log interaction
-- `DELETE /api/interactions/:id` - Delete interaction
+## Security
 
-## Environment Variables
-
-Create a `.env` file in the `server/` directory:
-
-```
-DATABASE_URL="file:./dev.db"
-SESSION_SECRET="your-secret-key-here"
-PORT=3001
-```
+- **Authentication**: Handled by Supabase Auth
+- **Authorization**: Row Level Security ensures users can only access their own data
+- **API Keys**: Only the `anon` key is used in the frontend (safe for browser)
 
 ## Development
 
 ```bash
-# Run both servers concurrently
-npm run dev
+# Start development server
+cd client && npm run dev
 
-# Run server only
-npm run dev:server
+# Build for production
+cd client && npm run build
 
-# Run client only
-npm run dev:client
-
-# Reset database
-cd server && rm -f prisma/dev.db && npx prisma db push && node prisma/seed.js
+# Preview production build
+cd client && npm run preview
 ```
+
+## Deployment
+
+The frontend can be deployed to any static hosting service:
+
+- **Vercel**: `vercel deploy`
+- **Netlify**: `netlify deploy`
+- **GitHub Pages**: Use the `dist/` folder after build
+
+Set the environment variables in your hosting platform's dashboard.
 
 ## License
 

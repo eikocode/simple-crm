@@ -18,15 +18,15 @@
 
 ## Overview
 
-Simple CRM is a lightweight, self-hosted Customer Relationship Management system designed for small teams and individuals. The system follows a modern full-stack JavaScript architecture with clear separation between the client and server layers.
+Simple CRM is a lightweight Customer Relationship Management system designed for small teams and individuals. The system uses a modern serverless architecture powered by Supabase, providing a fully-managed backend with PostgreSQL database, authentication, and auto-generated APIs.
 
 ### Key Characteristics
 
-- **Self-hosted**: Runs entirely on user infrastructure
-- **Lightweight**: Minimal dependencies, SQLite database
-- **Monorepo**: Single repository containing both client and server
-- **RESTful**: Standard REST API for all operations
-- **Session-based Auth**: Secure cookie-based authentication
+- **Serverless**: No backend server to maintain
+- **Managed Database**: PostgreSQL hosted on Supabase
+- **Built-in Auth**: Supabase Auth with JWT tokens
+- **Row Level Security**: Database-enforced data isolation
+- **Real-time Ready**: WebSocket subscriptions available
 
 ---
 
@@ -37,31 +37,32 @@ Simple CRM is a lightweight, self-hosted Customer Relationship Management system
 │                         Client Layer                             │
 │  ┌─────────────────────────────────────────────────────────┐    │
 │  │                    React Application                     │    │
-│  │  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐    │    │
-│  │  │  Pages  │  │Components│  │ Context │  │   API   │    │    │
-│  │  └─────────┘  └─────────┘  └─────────┘  └─────────┘    │    │
+│  │  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌───────────┐  │    │
+│  │  │  Pages  │  │Components│  │ Context │  │ Supabase  │  │    │
+│  │  │         │  │         │  │         │  │  Client   │  │    │
+│  │  └─────────┘  └─────────┘  └─────────┘  └───────────┘  │    │
 │  └─────────────────────────────────────────────────────────┘    │
 │                              │                                   │
-│                              │ HTTP/REST                         │
+│                              │ HTTPS (JWT Auth)                  │
 │                              ▼                                   │
 ├─────────────────────────────────────────────────────────────────┤
-│                         Server Layer                             │
+│                       Supabase Platform                          │
 │  ┌─────────────────────────────────────────────────────────┐    │
-│  │                   Express.js Server                      │    │
-│  │  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐    │    │
-│  │  │ Routes  │  │Middleware│  │Services │  │ Config  │    │    │
-│  │  └─────────┘  └─────────┘  └─────────┘  └─────────┘    │    │
+│  │                    Supabase Auth                         │    │
+│  │            (Email/Password, JWT tokens)                  │    │
 │  └─────────────────────────────────────────────────────────┘    │
-│                              │                                   │
-│                              │ Prisma ORM                        │
-│                              ▼                                   │
-├─────────────────────────────────────────────────────────────────┤
-│                         Data Layer                               │
 │  ┌─────────────────────────────────────────────────────────┐    │
-│  │                    SQLite Database                       │    │
-│  │  ┌───────┐  ┌─────────┐  ┌─────────┐  ┌───────────┐    │    │
-│  │  │ Users │  │Companies│  │Contacts │  │Interactions│    │    │
-│  │  └───────┘  └─────────┘  └─────────┘  └───────────┘    │    │
+│  │                 PostgREST Auto-API                       │    │
+│  │              (Auto-generated REST endpoints)             │    │
+│  └─────────────────────────────────────────────────────────┘    │
+│  ┌─────────────────────────────────────────────────────────┐    │
+│  │                    PostgreSQL                            │    │
+│  │  ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌───────────┐  │    │
+│  │  │profiles │  │companies│  │contacts │  │interactions│  │    │
+│  │  └─────────┘  └─────────┘  └─────────┘  └───────────┘  │    │
+│  │                                                          │    │
+│  │              Row Level Security (RLS)                    │    │
+│  │         (Data isolation by auth.uid())                   │    │
 │  └─────────────────────────────────────────────────────────┘    │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -78,23 +79,21 @@ Simple CRM is a lightweight, self-hosted Customer Relationship Management system
 | React Router | 6.x | Client-side routing |
 | TailwindCSS | 3.x | Utility-first CSS framework |
 | Vite | 5.x | Build tool and dev server |
+| @supabase/supabase-js | 2.x | Supabase client library |
 
-### Backend
+### Backend (Supabase)
 
-| Technology | Version | Purpose |
-|------------|---------|---------|
-| Node.js | 18+ | Runtime environment |
-| Express.js | 4.x | Web framework |
-| Prisma | 5.x | ORM and database toolkit |
-| SQLite | 3.x | Database |
-| bcrypt | 5.x | Password hashing |
-| express-session | 1.x | Session management |
+| Technology | Purpose |
+|------------|---------|
+| Supabase Auth | User authentication (JWT-based) |
+| PostgreSQL | Relational database |
+| PostgREST | Auto-generated REST API |
+| Row Level Security | Data isolation policies |
 
 ### Development
 
 | Technology | Purpose |
 |------------|---------|
-| Concurrently | Run multiple npm scripts |
 | PostCSS | CSS processing |
 | Autoprefixer | CSS vendor prefixes |
 
@@ -102,71 +101,64 @@ Simple CRM is a lightweight, self-hosted Customer Relationship Management system
 
 ## Component Architecture
 
-### Server Components
+### Project Structure
 
 ```
-server/
-├── src/
-│   ├── index.js              # Application entry point
-│   ├── config/
-│   │   └── database.js       # Prisma client singleton
-│   ├── middleware/
-│   │   ├── auth.js           # Authentication middleware
-│   │   └── validate.js       # Request validation
-│   ├── routes/
-│   │   ├── auth.js           # Authentication endpoints
-│   │   ├── contacts.js       # Contact CRUD endpoints
-│   │   ├── companies.js      # Company CRUD endpoints
-│   │   └── interactions.js   # Interaction endpoints
-│   └── services/
-│       └── auth.js           # Password hashing utilities
-└── prisma/
-    ├── schema.prisma         # Database schema
-    └── seed.js               # Sample data seeder
+simple-crm/
+├── package.json              # Root package configuration
+├── README.md                 # Documentation
+├── .env.example              # Environment template
+├── .gitignore
+│
+├── client/
+│   ├── package.json          # Frontend dependencies
+│   ├── vite.config.js        # Vite configuration
+│   ├── tailwind.config.js    # Tailwind configuration
+│   ├── postcss.config.js     # PostCSS configuration
+│   ├── index.html            # HTML entry point
+│   │
+│   └── src/
+│       ├── main.jsx          # Application entry point
+│       ├── App.jsx           # Root component with routing
+│       ├── index.css         # Global styles
+│       │
+│       ├── lib/
+│       │   └── supabase.js   # Supabase client initialization
+│       │
+│       ├── api/
+│       │   └── index.js      # API functions using Supabase
+│       │
+│       ├── context/
+│       │   └── AuthContext.jsx # Authentication state
+│       │
+│       ├── components/
+│       │   ├── Layout.jsx        # Page layout wrapper
+│       │   ├── Navbar.jsx        # Navigation bar
+│       │   ├── Toast.jsx         # Notification system
+│       │   ├── ContactForm.jsx   # Contact create/edit form
+│       │   ├── ContactList.jsx   # Contact table display
+│       │   ├── CompanyForm.jsx   # Company create/edit form
+│       │   ├── CompanyList.jsx   # Company table display
+│       │   └── InteractionForm.jsx # Interaction logging form
+│       │
+│       └── pages/
+│           ├── Login.jsx         # Login page
+│           ├── Register.jsx      # Registration page
+│           ├── Dashboard.jsx     # Dashboard with stats
+│           ├── Contacts.jsx      # Contact list page
+│           ├── ContactDetail.jsx # Contact detail page
+│           ├── Companies.jsx     # Company list page
+│           └── CompanyDetail.jsx # Company detail page
+│
+├── supabase/
+│   └── migrations/
+│       └── 001_initial_schema.sql # Database schema
+│
+└── docs/
+    └── ARCHITECTURE.md       # This document
 ```
 
-#### Component Responsibilities
-
-| Component | Responsibility |
-|-----------|----------------|
-| `index.js` | Express app configuration, middleware setup, route mounting |
-| `config/database.js` | Prisma client instantiation and export |
-| `middleware/auth.js` | Session validation for protected routes |
-| `middleware/validate.js` | Request body validation |
-| `routes/*` | HTTP endpoint handlers, business logic |
-| `services/auth.js` | Password hashing and comparison |
-
-### Client Components
-
-```
-client/
-└── src/
-    ├── main.jsx              # Application entry point
-    ├── App.jsx               # Root component with routing
-    ├── api/
-    │   └── index.js          # API client functions
-    ├── context/
-    │   └── AuthContext.jsx   # Authentication state management
-    ├── components/
-    │   ├── Layout.jsx        # Page layout wrapper
-    │   ├── Navbar.jsx        # Navigation bar
-    │   ├── Toast.jsx         # Notification system
-    │   ├── ContactForm.jsx   # Contact create/edit form
-    │   ├── ContactList.jsx   # Contact table display
-    │   ├── CompanyForm.jsx   # Company create/edit form
-    │   ├── CompanyList.jsx   # Company table display
-    │   └── InteractionForm.jsx # Interaction logging form
-    └── pages/
-        ├── Login.jsx         # Login page
-        ├── Register.jsx      # Registration page
-        ├── Dashboard.jsx     # Dashboard with stats
-        ├── Contacts.jsx      # Contact list page
-        ├── ContactDetail.jsx # Contact detail page
-        ├── Companies.jsx     # Company list page
-        └── CompanyDetail.jsx # Company detail page
-```
-
-#### Component Hierarchy
+### Component Hierarchy
 
 ```
 App
@@ -200,170 +192,202 @@ App
 ### Entity Relationship Diagram
 
 ```
-┌──────────────┐       ┌──────────────┐       ┌──────────────┐
-│     User     │       │   Company    │       │   Contact    │
-├──────────────┤       ├──────────────┤       ├──────────────┤
-│ id (PK)      │──┐    │ id (PK)      │──┐    │ id (PK)      │
-│ email        │  │    │ name         │  │    │ firstName    │
-│ passwordHash │  │    │ industry     │  │    │ lastName     │
-│ name         │  │    │ website      │  │    │ email        │
-│ createdAt    │  │    │ address      │  │    │ phone        │
-│ updatedAt    │  │    │ phone        │  │    │ jobTitle     │
-└──────────────┘  │    │ notes        │  │    │ notes        │
-                  │    │ createdAt    │  │    │ companyId(FK)│──┐
-                  │    │ updatedAt    │  │    │ createdAt    │  │
-                  │    │ createdById  │◄─┤    │ updatedAt    │  │
-                  │    └──────────────┘  │    │ createdById  │◄─┤
-                  │           │          │    └──────────────┘  │
-                  │           │          │           │          │
-                  │           ▼          │           ▼          │
-                  │    ┌──────────────┐  │    ┌──────────────┐  │
-                  │    │ Interaction  │  │    │   Company    │  │
-                  │    ├──────────────┤  │    │  (relation)  │  │
-                  │    │ id (PK)      │  │    └──────────────┘  │
-                  │    │ type         │  │                      │
-                  │    │ description  │  │                      │
-                  │    │ date         │  │                      │
-                  │    │ contactId(FK)│──┼──────────────────────┘
-                  │    │ companyId(FK)│──┘
-                  └───►│ createdById  │
-                       │ createdAt    │
-                       └──────────────┘
+┌──────────────────┐
+│   auth.users     │ (Supabase managed)
+│──────────────────│
+│ id (PK)          │──────────────────────────────────┐
+│ email            │                                   │
+│ ...              │                                   │
+└──────────────────┘                                   │
+         │                                             │
+         │ 1:1                                         │
+         ▼                                             │
+┌──────────────────┐                                   │
+│    profiles      │                                   │
+│──────────────────│                                   │
+│ id (PK, FK)      │                                   │
+│ email            │                                   │
+│ name             │                                   │
+│ created_at       │                                   │
+│ updated_at       │                                   │
+└──────────────────┘                                   │
+                                                       │
+┌──────────────────┐       ┌──────────────────┐       │
+│    companies     │       │     contacts     │       │
+│──────────────────│       │──────────────────│       │
+│ id (PK)          │◄──┐   │ id (PK)          │       │
+│ name             │   │   │ first_name       │       │
+│ industry         │   │   │ last_name        │       │
+│ website          │   │   │ email            │       │
+│ address          │   │   │ phone            │       │
+│ phone            │   │   │ job_title        │       │
+│ notes            │   │   │ notes            │       │
+│ created_at       │   └───│ company_id (FK)  │       │
+│ updated_at       │       │ created_at       │       │
+│ created_by_id(FK)│◄──────│ updated_at       │       │
+└──────────────────┘   │   │ created_by_id(FK)│◄──────┤
+         │             │   └──────────────────┘       │
+         │             │            │                 │
+         │             │            │                 │
+         ▼             │            ▼                 │
+┌──────────────────┐   │   ┌──────────────────┐       │
+│   interactions   │   │   │   interactions   │       │
+│──────────────────│   │   │   (contact ref)  │       │
+│ id (PK)          │   │   └──────────────────┘       │
+│ type             │   │                              │
+│ description      │   │                              │
+│ date             │   │                              │
+│ contact_id (FK)  │───┘                              │
+│ company_id (FK)  │──────────────────────────────────┘
+│ created_by_id(FK)│◄─────────────────────────────────┘
+│ created_at       │
+└──────────────────┘
 ```
 
-### Data Models
+### Database Schema
 
-#### User
-```prisma
-model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String
-  name         String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-}
+#### profiles
+```sql
+CREATE TABLE profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  name TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
 ```
 
-#### Company
-```prisma
-model Company {
-  id          String   @id @default(uuid())
-  name        String
-  industry    String?
-  website     String?
-  address     String?
-  phone       String?
-  notes       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  createdById String   // FK to User
-}
+#### companies
+```sql
+CREATE TABLE companies (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name TEXT NOT NULL,
+  industry TEXT,
+  website TEXT,
+  address TEXT,
+  phone TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  created_by_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE
+);
 ```
 
-#### Contact
-```prisma
-model Contact {
-  id          String   @id @default(uuid())
-  firstName   String
-  lastName    String
-  email       String?
-  phone       String?
-  jobTitle    String?
-  notes       String?
-  companyId   String?  // FK to Company (optional)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  createdById String   // FK to User
-}
+#### contacts
+```sql
+CREATE TABLE contacts (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  first_name TEXT NOT NULL,
+  last_name TEXT NOT NULL,
+  email TEXT,
+  phone TEXT,
+  job_title TEXT,
+  notes TEXT,
+  company_id UUID REFERENCES companies(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  created_by_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE
+);
 ```
 
-#### Interaction
-```prisma
-model Interaction {
-  id          String          @id @default(uuid())
-  type        InteractionType // CALL, EMAIL, MEETING, NOTE
-  description String
-  date        DateTime
-  contactId   String?         // FK to Contact (optional)
-  companyId   String?         // FK to Company (optional)
-  createdById String          // FK to User
-  createdAt   DateTime        @default(now())
-}
+#### interactions
+```sql
+CREATE TYPE interaction_type AS ENUM ('CALL', 'EMAIL', 'MEETING', 'NOTE');
+
+CREATE TABLE interactions (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  type interaction_type NOT NULL,
+  description TEXT NOT NULL,
+  date TIMESTAMPTZ NOT NULL,
+  contact_id UUID REFERENCES contacts(id) ON DELETE CASCADE,
+  company_id UUID REFERENCES companies(id) ON DELETE CASCADE,
+  created_by_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  CONSTRAINT interaction_has_target CHECK (contact_id IS NOT NULL OR company_id IS NOT NULL)
+);
 ```
 
 ### Data Isolation
 
-All data is isolated by user through the `createdById` foreign key. Every query filters by the authenticated user's ID to ensure users can only access their own data.
+All data is isolated by user through Row Level Security (RLS) policies. The `auth.uid()` function returns the current user's ID from the JWT token, and all queries are automatically filtered.
 
 ---
 
 ## API Architecture
 
-### RESTful Design
+### Supabase Client
 
-The API follows REST conventions with resource-based URLs and standard HTTP methods.
+The Supabase JavaScript client provides a typed interface to the database:
 
-### Endpoint Structure
+```javascript
+import { createClient } from '@supabase/supabase-js';
 
-```
-/api
-├── /auth
-│   ├── POST   /register     # Create account
-│   ├── POST   /login        # Authenticate
-│   ├── POST   /logout       # End session
-│   └── GET    /me           # Get current user
-├── /contacts
-│   ├── GET    /             # List contacts
-│   ├── GET    /:id          # Get contact
-│   ├── POST   /             # Create contact
-│   ├── PUT    /:id          # Update contact
-│   └── DELETE /:id          # Delete contact
-├── /companies
-│   ├── GET    /             # List companies
-│   ├── GET    /:id          # Get company
-│   ├── POST   /             # Create company
-│   ├── PUT    /:id          # Update company
-│   └── DELETE /:id          # Delete company
-└── /interactions
-    ├── GET    /             # List interactions
-    ├── POST   /             # Create interaction
-    └── DELETE /:id          # Delete interaction
+const supabase = createClient(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_ANON_KEY
+);
 ```
 
-### Request/Response Format
+### Query Patterns
 
-All requests and responses use JSON format.
-
-#### List Response Structure
-```json
-{
-  "data": [...],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 100,
-    "totalPages": 10
-  }
-}
+#### List with Pagination
+```javascript
+const { data, count } = await supabase
+  .from('contacts')
+  .select('*, company:companies(id, name)', { count: 'exact' })
+  .order('created_at', { ascending: false })
+  .range(0, 9);
 ```
 
-#### Error Response Structure
-```json
-{
-  "error": "Error message description"
-}
+#### Get with Relations
+```javascript
+const { data } = await supabase
+  .from('contacts')
+  .select(`
+    *,
+    company:companies(id, name),
+    interactions(*)
+  `)
+  .eq('id', contactId)
+  .single();
 ```
 
-### Query Parameters
+#### Create
+```javascript
+const { data } = await supabase
+  .from('contacts')
+  .insert({ first_name, last_name, created_by_id: userId })
+  .select()
+  .single();
+```
 
-| Parameter | Endpoints | Description |
-|-----------|-----------|-------------|
-| `page` | GET /contacts, /companies | Page number (default: 1) |
-| `limit` | GET /contacts, /companies | Items per page (default: 10) |
-| `search` | GET /contacts, /companies | Search term |
-| `companyId` | GET /contacts, /interactions | Filter by company |
-| `contactId` | GET /interactions | Filter by contact |
+#### Update
+```javascript
+const { data } = await supabase
+  .from('contacts')
+  .update({ first_name, last_name })
+  .eq('id', contactId)
+  .select()
+  .single();
+```
+
+#### Delete
+```javascript
+await supabase
+  .from('contacts')
+  .delete()
+  .eq('id', contactId);
+```
+
+### Search and Filtering
+
+```javascript
+// Text search
+query.or(`first_name.ilike.%${search}%,last_name.ilike.%${search}%`);
+
+// Filter by relation
+query.eq('company_id', companyId);
+```
 
 ---
 
@@ -372,65 +396,64 @@ All requests and responses use JSON format.
 ### Authentication Flow
 
 ```
-┌────────┐                    ┌────────┐                    ┌────────┐
-│ Client │                    │ Server │                    │Database│
-└───┬────┘                    └───┬────┘                    └───┬────┘
-    │                             │                             │
-    │  POST /api/auth/login       │                             │
-    │  {email, password}          │                             │
-    │────────────────────────────►│                             │
-    │                             │  Find user by email         │
-    │                             │────────────────────────────►│
-    │                             │◄────────────────────────────│
-    │                             │                             │
-    │                             │  bcrypt.compare(password)   │
-    │                             │─────────┐                   │
-    │                             │◄────────┘                   │
-    │                             │                             │
-    │                             │  Create session             │
-    │                             │  req.session.userId = id    │
-    │                             │                             │
-    │  Set-Cookie: connect.sid   │                             │
-    │  {user data}                │                             │
-    │◄────────────────────────────│                             │
-    │                             │                             │
-    │  GET /api/contacts          │                             │
-    │  Cookie: connect.sid        │                             │
-    │────────────────────────────►│                             │
-    │                             │  Validate session           │
-    │                             │  requireAuth middleware     │
-    │                             │                             │
-    │                             │  Query with userId filter   │
-    │                             │────────────────────────────►│
-    │                             │◄────────────────────────────│
-    │  {contacts data}            │                             │
-    │◄────────────────────────────│                             │
+┌────────┐                    ┌────────────────┐
+│ Client │                    │    Supabase    │
+└───┬────┘                    └───────┬────────┘
+    │                                 │
+    │  supabase.auth.signUp()        │
+    │  {email, password, name}       │
+    │────────────────────────────────►│
+    │                                 │  Create user in auth.users
+    │                                 │  Trigger creates profile
+    │  {user, session}               │
+    │◄────────────────────────────────│
+    │                                 │
+    │  Store JWT in memory/storage   │
+    │                                 │
+    │  supabase.from('contacts')     │
+    │  .select()                     │
+    │  [JWT in Authorization header] │
+    │────────────────────────────────►│
+    │                                 │  Validate JWT
+    │                                 │  Extract auth.uid()
+    │                                 │  Apply RLS policies
+    │  {contacts data}               │
+    │◄────────────────────────────────│
+```
+
+### Row Level Security Policies
+
+```sql
+-- Enable RLS
+ALTER TABLE companies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE contacts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE interactions ENABLE ROW LEVEL SECURITY;
+
+-- Companies: Users can only access their own
+CREATE POLICY "Users can view own companies" ON companies
+  FOR SELECT USING (auth.uid() = created_by_id);
+
+CREATE POLICY "Users can create companies" ON companies
+  FOR INSERT WITH CHECK (auth.uid() = created_by_id);
+
+CREATE POLICY "Users can update own companies" ON companies
+  FOR UPDATE USING (auth.uid() = created_by_id);
+
+CREATE POLICY "Users can delete own companies" ON companies
+  FOR DELETE USING (auth.uid() = created_by_id);
+
+-- Similar policies for contacts and interactions
 ```
 
 ### Security Measures
 
 | Measure | Implementation |
 |---------|----------------|
-| Password Hashing | bcrypt with 10 salt rounds |
-| Session Security | HTTP-only cookies, secure in production |
-| Data Isolation | All queries filtered by userId |
-| Input Validation | Server-side validation middleware |
-| CORS | Configured for specific origin |
-
-### Session Configuration
-
-```javascript
-{
-  secret: process.env.SESSION_SECRET,
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    secure: process.env.NODE_ENV === 'production',
-    httpOnly: true,
-    maxAge: 24 * 60 * 60 * 1000  // 24 hours
-  }
-}
-```
+| Password Hashing | Handled by Supabase Auth (bcrypt) |
+| Token Security | JWT with short expiry, auto-refresh |
+| Data Isolation | Row Level Security policies |
+| Transport Security | HTTPS enforced |
+| API Keys | Anon key for client, service key server-only |
 
 ---
 
@@ -438,14 +461,13 @@ All requests and responses use JSON format.
 
 ### State Management
 
-The application uses React Context for global state (authentication) and local component state for UI state.
-
 ```
 ┌─────────────────────────────────────────────────┐
 │                  AuthContext                     │
 │  ┌───────────────────────────────────────────┐  │
-│  │  State: { user, loading }                 │  │
+│  │  State: { user, profile, loading }        │  │
 │  │  Actions: login, register, logout         │  │
+│  │  Listens: onAuthStateChange               │  │
 │  └───────────────────────────────────────────┘  │
 └─────────────────────────────────────────────────┘
                         │
@@ -473,34 +495,23 @@ Routes
     └── /companies/:id → Company detail
 ```
 
-### API Client Pattern
-
-The API client (`client/src/api/index.js`) provides a centralized interface for all server communication:
+### Supabase Client Integration
 
 ```javascript
-// Base request function with error handling
-async function request(endpoint, options) {
-  const response = await fetch(`/api${endpoint}`, {
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    ...options
-  });
+// lib/supabase.js
+import { createClient } from '@supabase/supabase-js';
 
-  if (!response.ok) {
-    throw new Error(data.error);
+export const supabase = createClient(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_ANON_KEY,
+  {
+    auth: {
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: true
+    }
   }
-
-  return response.json();
-}
-
-// Resource-specific methods
-export const contacts = {
-  list: (params) => request(`/contacts?${params}`),
-  get: (id) => request(`/contacts/${id}`),
-  create: (data) => request('/contacts', { method: 'POST', body: data }),
-  update: (id, data) => request(`/contacts/${id}`, { method: 'PUT', body: data }),
-  delete: (id) => request(`/contacts/${id}`, { method: 'DELETE' })
-};
+);
 ```
 
 ---
@@ -510,46 +521,33 @@ export const contacts = {
 ### Create Contact Flow
 
 ```
-┌──────────┐     ┌──────────┐     ┌──────────┐     ┌──────────┐
-│  User    │     │  React   │     │  Express │     │  SQLite  │
-│ (Browser)│     │  Client  │     │  Server  │     │ Database │
-└────┬─────┘     └────┬─────┘     └────┬─────┘     └────┬─────┘
-     │                │                │                │
-     │ Fill form      │                │                │
-     │───────────────►│                │                │
-     │                │                │                │
-     │ Submit         │                │                │
-     │───────────────►│                │                │
-     │                │                │                │
-     │                │ POST /api/contacts              │
-     │                │ {firstName, lastName, ...}      │
-     │                │───────────────►│                │
-     │                │                │                │
-     │                │                │ Validate       │
-     │                │                │───┐            │
-     │                │                │◄──┘            │
-     │                │                │                │
-     │                │                │ Check session  │
-     │                │                │───┐            │
-     │                │                │◄──┘            │
-     │                │                │                │
-     │                │                │ prisma.contact.create
-     │                │                │───────────────►│
-     │                │                │                │
-     │                │                │ New contact    │
-     │                │                │◄───────────────│
-     │                │                │                │
-     │                │ 201 Created    │                │
-     │                │ {contact}      │                │
-     │                │◄───────────────│                │
-     │                │                │                │
-     │                │ Update state   │                │
-     │                │ Show toast     │                │
-     │                │───┐            │                │
-     │                │◄──┘            │                │
-     │                │                │                │
-     │ See new contact│                │                │
-     │◄───────────────│                │                │
+┌──────────┐     ┌──────────┐     ┌──────────────────────────────┐
+│  User    │     │  React   │     │          Supabase            │
+│ (Browser)│     │  Client  │     │  ┌──────┐  ┌──────┐  ┌────┐ │
+└────┬─────┘     └────┬─────┘     │  │ Auth │  │ API  │  │ DB │ │
+     │                │           │  └──────┘  └──────┘  └────┘ │
+     │ Fill form      │           └──────────────────────────────┘
+     │───────────────►│                        │
+     │                │                        │
+     │ Submit         │                        │
+     │───────────────►│                        │
+     │                │                        │
+     │                │ supabase.from('contacts')
+     │                │ .insert({...})         │
+     │                │ [JWT in header]        │
+     │                │───────────────────────►│
+     │                │                        │
+     │                │                        │ Validate JWT
+     │                │                        │ Check RLS policy
+     │                │                        │ INSERT into contacts
+     │                │                        │
+     │                │ {new contact}          │
+     │                │◄───────────────────────│
+     │                │                        │
+     │                │ Update state           │
+     │                │ Show toast             │
+     │ See new contact│                        │
+     │◄───────────────│                        │
 ```
 
 ---
@@ -562,87 +560,77 @@ export const contacts = {
 ┌─────────────────────────────────────────────────────────┐
 │                    Developer Machine                     │
 │                                                          │
-│  ┌──────────────────┐      ┌──────────────────┐        │
-│  │   Vite Dev       │      │   Express Dev    │        │
-│  │   Server         │      │   Server         │        │
-│  │   Port 5173      │─────►│   Port 3001      │        │
-│  │                  │proxy │                  │        │
-│  └──────────────────┘      └────────┬─────────┘        │
-│                                     │                   │
-│                            ┌────────▼─────────┐        │
-│                            │   SQLite File    │        │
-│                            │   dev.db         │        │
-│                            └──────────────────┘        │
+│  ┌──────────────────┐      ┌──────────────────────────┐ │
+│  │   Vite Dev       │      │   Supabase Cloud         │ │
+│  │   Server         │─────►│   (or local via Docker)  │ │
+│  │   Port 5173      │      │                          │ │
+│  └──────────────────┘      └──────────────────────────┘ │
 └─────────────────────────────────────────────────────────┘
 ```
 
-### Production Deployment (Recommended)
+### Production Deployment
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    Production Server                     │
-│                                                          │
-│  ┌──────────────────────────────────────────────┐       │
-│  │              Reverse Proxy (nginx)            │       │
-│  │              Port 80/443                      │       │
-│  └──────────────────┬───────────────────────────┘       │
-│                     │                                    │
-│         ┌───────────┴───────────┐                       │
-│         │                       │                       │
-│         ▼                       ▼                       │
-│  ┌──────────────┐       ┌──────────────┐               │
-│  │ Static Files │       │   Express    │               │
-│  │ (React build)│       │   Server     │               │
-│  │ /dist        │       │   Port 3001  │               │
-│  └──────────────┘       └──────┬───────┘               │
-│                                │                        │
-│                        ┌───────▼────────┐              │
-│                        │  SQLite File   │              │
-│                        │  /data/crm.db  │              │
-│                        └────────────────┘              │
-└─────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                                                                  │
+│  ┌──────────────────────────┐    ┌────────────────────────────┐ │
+│  │   Static Hosting         │    │      Supabase Cloud        │ │
+│  │   (Vercel/Netlify/etc)   │    │                            │ │
+│  │                          │    │  ┌──────────────────────┐  │ │
+│  │   React Build            │───►│  │    Supabase Auth     │  │ │
+│  │   /dist                  │    │  └──────────────────────┘  │ │
+│  │                          │    │  ┌──────────────────────┐  │ │
+│  │   CDN Distributed        │    │  │    PostgreSQL        │  │ │
+│  │                          │    │  │    + RLS Policies    │  │ │
+│  └──────────────────────────┘    │  └──────────────────────┘  │ │
+│                                  │  ┌──────────────────────┐  │ │
+│                                  │  │    PostgREST API     │  │ │
+│                                  │  └──────────────────────┘  │ │
+│                                  └────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
 ## Design Decisions
 
-### Why SQLite?
+### Why Supabase?
 
-| Consideration | SQLite Advantage |
-|---------------|------------------|
-| Self-hosted | No separate database server needed |
-| Simplicity | Single file, zero configuration |
-| Performance | Fast for small-medium datasets |
-| Portability | Easy backup (copy file) |
-| Development | Same database in dev and prod |
-
-### Why Express Sessions vs JWT?
-
-| Consideration | Session Advantage |
+| Consideration | Supabase Advantage |
 |---------------|-------------------|
-| Security | Server-side session invalidation |
-| Simplicity | No token refresh logic needed |
-| State | Easy to store additional session data |
-| Logout | Immediate session termination |
+| No Server Maintenance | Eliminates custom backend entirely |
+| Built-in Auth | Email/password + OAuth ready |
+| Row Level Security | Database-enforced data isolation |
+| Auto-generated API | No manual route definitions |
+| Real-time Ready | WebSocket subscriptions available |
+| PostgreSQL | Full-featured relational database |
+| Scalability | Managed infrastructure scales automatically |
 
-### Why Prisma?
+### Why JWT over Sessions?
 
-| Consideration | Prisma Advantage |
-|---------------|------------------|
-| Type Safety | Generated types from schema |
-| Migrations | Schema-driven database changes |
-| Query Building | Intuitive, chainable API |
-| Relations | Easy eager loading with `include` |
+| Consideration | JWT Advantage |
+|---------------|---------------|
+| Stateless | No server-side session storage |
+| Scalability | Works with serverless architecture |
+| Mobile Ready | Easy to use in mobile apps |
+| Standardized | Wide ecosystem support |
 
-### Why React Context vs Redux?
+### Why Row Level Security?
+
+| Consideration | RLS Advantage |
+|---------------|---------------|
+| Defense in Depth | Security at database level |
+| Cannot Bypass | Even direct DB access is filtered |
+| Declarative | Policies are readable SQL |
+| Performance | Database optimizes query plans |
+
+### Why React Context?
 
 | Consideration | Context Advantage |
 |---------------|-------------------|
 | Simplicity | No additional dependencies |
-| Scope | Only auth state is truly global |
-| Performance | Sufficient for this scale |
-| Learning Curve | Easier to understand and maintain |
+| Scope | Only auth state is global |
+| Supabase Integration | Easy onAuthStateChange listener |
 
 ### Why TailwindCSS?
 
@@ -651,7 +639,7 @@ export const contacts = {
 | Productivity | Rapid UI development |
 | Consistency | Predefined design system |
 | Bundle Size | Only used classes in production |
-| Customization | Easy to extend or override |
+| Customization | Easy to extend |
 
 ---
 
@@ -659,26 +647,27 @@ export const contacts = {
 
 ### Potential Enhancements
 
-1. **Database Migration**: PostgreSQL for larger deployments
-2. **Authentication**: OAuth2/SSO integration
-3. **Real-time**: WebSocket for live updates
-4. **Search**: Full-text search with better indexing
+1. **Real-time Updates**: Enable Supabase real-time subscriptions
+2. **OAuth Providers**: Add Google, GitHub login
+3. **File Storage**: Use Supabase Storage for attachments
+4. **Edge Functions**: Add serverless functions for complex logic
 5. **Export**: CSV/Excel data export
-6. **API**: Rate limiting and API keys
-7. **Audit**: Activity logging and history
+6. **Audit Log**: Track all data changes
 
-### Scalability Path
+### Supabase Features Available
 
 ```
-Current (SQLite)     →     Medium (PostgreSQL)     →     Large (Distributed)
-     │                           │                             │
-Single server            Multiple app servers          Microservices
-File-based DB            Managed database              Separate services
-Session store            Redis sessions                Auth service
-                         Load balancer                 API gateway
+Current Usage          Available to Add
+─────────────────      ─────────────────
+✓ Auth                 ○ OAuth Providers
+✓ Database             ○ Real-time Subscriptions
+✓ Auto API             ○ Storage (files)
+✓ RLS Policies         ○ Edge Functions
+                       ○ Database Webhooks
 ```
 
 ---
 
-*Document Version: 1.0*
+*Document Version: 2.0*
 *Last Updated: January 2026*
+*Architecture: Supabase*
