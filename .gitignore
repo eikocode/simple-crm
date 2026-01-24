@@ -6,10 +6,6 @@ node_modules/
 .env.local
 .env.*.local
 
-# Database
-*.db
-*.db-journal
-
 # Build outputs
 dist/
 build/
@@ -27,9 +23,6 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
-
-# Prisma
-server/prisma/migrations/
 
 # Vite
 client/.vite/

@@ -643,6 +643,746 @@ export const supabase = createClient(
 
 ---
 
+## Environment Configuration
+
+### Required Environment Variables
+
+```bash
+# Supabase Configuration
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-public-key
+
+# Optional: For server-side operations (if needed)
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key  # Never expose to client!
+```
+
+### Environment Setup by Stage
+
+| Environment | URL Pattern | Key Usage |
+|-------------|-------------|-----------|
+| Development | Local or Supabase Cloud | Anon key |
+| Staging | Separate Supabase project | Anon key |
+| Production | Production Supabase project | Anon key |
+
+### Security Best Practices
+
+- **NEVER** commit `.env.local` or `.env` files
+- **NEVER** use service role key in frontend
+- Anon key is safe for client-side use (protected by RLS)
+- Use separate Supabase projects for dev/staging/prod
+- Rotate keys if accidentally exposed
+
+---
+
+## Database Optimization
+
+### Indexes
+
+```sql
+-- Improve query performance for common lookups
+CREATE INDEX idx_contacts_created_by ON contacts(created_by_id);
+CREATE INDEX idx_contacts_company ON contacts(company_id);
+CREATE INDEX idx_contacts_email ON contacts(email);
+CREATE INDEX idx_companies_created_by ON companies(created_by_id);
+CREATE INDEX idx_interactions_contact ON interactions(contact_id);
+CREATE INDEX idx_interactions_company ON interactions(company_id);
+CREATE INDEX idx_interactions_date ON interactions(date DESC);
+
+-- Full-text search indexes
+CREATE INDEX idx_contacts_name ON contacts USING gin(to_tsvector('english', first_name || ' ' || last_name));
+CREATE INDEX idx_companies_name ON companies USING gin(to_tsvector('english', name));
+```
+
+### Database Constraints
+
+```sql
+-- Email validation
+ALTER TABLE contacts ADD CONSTRAINT contacts_email_check
+  CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$' OR email IS NULL);
+
+ALTER TABLE profiles ADD CONSTRAINT profiles_email_check
+  CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$');
+
+-- Phone validation (basic format)
+ALTER TABLE contacts ADD CONSTRAINT contacts_phone_check
+  CHECK (phone ~* '^\+?[0-9\s\-\(\)\.]+$' OR phone IS NULL);
+
+-- URL validation
+ALTER TABLE companies ADD CONSTRAINT companies_website_check
+  CHECK (website ~* '^https?://' OR website IS NULL);
+
+-- Name length constraints
+ALTER TABLE contacts ADD CONSTRAINT contacts_name_length
+  CHECK (length(first_name) > 0 AND length(last_name) > 0);
+
+ALTER TABLE companies ADD CONSTRAINT companies_name_length
+  CHECK (length(name) > 0);
+```
+
+### Database Functions
+
+```sql
+-- Auto-update updated_at timestamp
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+-- Apply to all tables
+CREATE TRIGGER update_profiles_updated_at BEFORE UPDATE ON profiles
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_companies_updated_at BEFORE UPDATE ON companies
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+CREATE TRIGGER update_contacts_updated_at BEFORE UPDATE ON contacts
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+```
+
+---
+
+## Error Handling Patterns
+
+### API Error Response Structure
+
+```javascript
+// Supabase error response format
+{
+  error: {
+    message: "Error message",
+    details: "Additional details",
+    hint: "Suggestion for fixing",
+    code: "23505"  // PostgreSQL error code
+  },
+  data: null,
+  count: null,
+  status: 409,
+  statusText: "Conflict"
+}
+```
+
+### Standard Error Handling
+
+```javascript
+// api/index.js
+export async function createContact(contactData) {
+  try {
+    const { data, error } = await supabase
+      .from('contacts')
+      .insert(contactData)
+      .select()
+      .single();
+
+    if (error) {
+      // Handle specific error codes
+      if (error.code === '23505') {
+        throw new Error('A contact with this email already exists');
+      }
+      if (error.code === '23503') {
+        throw new Error('Invalid company reference');
+      }
+      if (error.code === '42501') {
+        throw new Error('Permission denied');
+      }
+
+      // Generic error
+      throw new Error(error.message || 'Failed to create contact');
+    }
+
+    return data;
+  } catch (err) {
+    console.error('Create contact error:', err);
+    throw err;
+  }
+}
+```
+
+### Common PostgreSQL Error Codes
+
+| Code | Meaning | Example |
+|------|---------|---------|
+| 23505 | Unique violation | Duplicate email |
+| 23503 | Foreign key violation | Invalid company_id |
+| 23502 | Not null violation | Missing required field |
+| 42501 | Insufficient privilege | RLS policy denied access |
+| 22001 | String too long | Value exceeds column length |
+
+---
+
+## Testing Strategy
+
+### Local Development with Supabase
+
+```bash
+# Option 1: Use Supabase Cloud (easiest)
+# - Create a separate "development" project
+# - Use development project credentials in .env.local
+
+# Option 2: Use Supabase CLI for local development
+npx supabase init
+npx supabase start  # Starts local Docker containers
+npx supabase db reset  # Reset local database
+
+# Option 3: Use separate test database
+# - Create "test" Supabase project
+# - Seed with test data
+```
+
+### Testing Approaches
+
+#### Unit Tests (API Functions)
+
+```javascript
+// __tests__/api/contacts.test.js
+import { describe, it, expect, vi } from 'vitest';
+import { createContact } from '../api';
+import { supabase } from '../lib/supabase';
+
+vi.mock('../lib/supabase');
+
+describe('createContact', () => {
+  it('should create contact successfully', async () => {
+    supabase.from.mockReturnValue({
+      insert: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({
+        data: { id: '123', first_name: 'John' },
+        error: null
+      })
+    });
+
+    const result = await createContact({ first_name: 'John' });
+    expect(result.id).toBe('123');
+  });
+});
+```
+
+#### Integration Tests
+
+```javascript
+// Use a test Supabase project
+const testSupabase = createClient(
+  process.env.VITE_SUPABASE_TEST_URL,
+  process.env.VITE_SUPABASE_TEST_KEY
+);
+
+describe('Contact CRUD', () => {
+  beforeEach(async () => {
+    // Clean up test data
+    await testSupabase.from('contacts').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+  });
+
+  it('should create and retrieve contact', async () => {
+    const { data: created } = await testSupabase
+      .from('contacts')
+      .insert({ first_name: 'Test', last_name: 'User' })
+      .select()
+      .single();
+
+    const { data: retrieved } = await testSupabase
+      .from('contacts')
+      .select()
+      .eq('id', created.id)
+      .single();
+
+    expect(retrieved.first_name).toBe('Test');
+  });
+});
+```
+
+#### E2E Tests with Playwright
+
+```javascript
+// e2e/contacts.spec.js
+import { test, expect } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  // Login to test account
+  await page.goto('http://localhost:5173/login');
+  await page.fill('[name="email"]', 'test@example.com');
+  await page.fill('[name="password"]', 'testpassword');
+  await page.click('button[type="submit"]');
+});
+
+test('should create new contact', async ({ page }) => {
+  await page.goto('http://localhost:5173/contacts');
+  await page.click('text=New Contact');
+  await page.fill('[name="first_name"]', 'John');
+  await page.fill('[name="last_name"]', 'Doe');
+  await page.click('button:has-text("Save")');
+
+  await expect(page.locator('text=John Doe')).toBeVisible();
+});
+```
+
+---
+
+## Performance Optimization
+
+### Query Optimization
+
+#### Use Selective Column Selection
+
+```javascript
+// ❌ Bad: Fetches all columns
+const { data } = await supabase
+  .from('contacts')
+  .select('*');
+
+// ✅ Good: Only fetch needed columns
+const { data } = await supabase
+  .from('contacts')
+  .select('id, first_name, last_name, email');
+```
+
+#### Limit Joins Depth
+
+```javascript
+// ❌ Bad: Deep nested joins
+const { data } = await supabase
+  .from('contacts')
+  .select(`
+    *,
+    company:companies(*),
+    interactions(*),
+    created_by:profiles(*)
+  `);
+
+// ✅ Good: Only necessary relations
+const { data } = await supabase
+  .from('contacts')
+  .select(`
+    id, first_name, last_name, email,
+    company:companies(id, name)
+  `);
+```
+
+#### Use Pagination
+
+```javascript
+const ITEMS_PER_PAGE = 20;
+
+// With count for total pages
+const { data, count } = await supabase
+  .from('contacts')
+  .select('*', { count: 'exact' })
+  .range(page * ITEMS_PER_PAGE, (page + 1) * ITEMS_PER_PAGE - 1);
+
+// Total pages
+const totalPages = Math.ceil(count / ITEMS_PER_PAGE);
+```
+
+#### Optimize Search Queries
+
+```javascript
+// ❌ Bad: Multiple OR conditions
+const { data } = await supabase
+  .from('contacts')
+  .select('*')
+  .or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%,email.ilike.%${term}%`);
+
+// ✅ Good: Use full-text search
+const { data } = await supabase
+  .from('contacts')
+  .select('*')
+  .textSearch('fts_column', term, { config: 'english' });
+```
+
+### Client-Side Optimization
+
+#### Debounce Search Inputs
+
+```javascript
+import { useState, useEffect } from 'react';
+
+function useDebounce(value, delay = 500) {
+  const [debouncedValue, setDebouncedValue] = useState(value);
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedValue(value);
+    }, delay);
+
+    return () => clearTimeout(handler);
+  }, [value, delay]);
+
+  return debouncedValue;
+}
+
+// Usage
+const [searchTerm, setSearchTerm] = useState('');
+const debouncedSearch = useDebounce(searchTerm);
+
+useEffect(() => {
+  if (debouncedSearch) {
+    fetchContacts(debouncedSearch);
+  }
+}, [debouncedSearch]);
+```
+
+#### Cache Data with React Query
+
+```javascript
+import { useQuery } from '@tanstack/react-query';
+
+function useContacts(page = 0) {
+  return useQuery({
+    queryKey: ['contacts', page],
+    queryFn: () => fetchContacts(page),
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    cacheTime: 10 * 60 * 1000, // 10 minutes
+  });
+}
+```
+
+### Supabase Performance Best Practices
+
+| Practice | Benefit |
+|----------|---------|
+| Enable connection pooling | Better concurrent user handling |
+| Use indexes on foreign keys | Faster joins |
+| Limit result sets | Reduce data transfer |
+| Use `select()` with specific columns | Smaller payloads |
+| Enable RLS on all tables | Security without performance penalty |
+
+---
+
+## Monitoring & Observability
+
+### Supabase Dashboard Metrics
+
+Monitor the following in your Supabase dashboard:
+
+1. **Database**
+   - Active connections
+   - Query performance
+   - Slow queries
+   - Database size
+   - Table sizes
+
+2. **API**
+   - Request count
+   - Response times
+   - Error rates
+   - Bandwidth usage
+
+3. **Auth**
+   - Active users
+   - Sign-ups per day
+   - Failed login attempts
+
+### Application Logging
+
+```javascript
+// lib/logger.js
+export const logger = {
+  error: (message, error, context = {}) => {
+    console.error('[ERROR]', message, {
+      error: error.message,
+      stack: error.stack,
+      ...context,
+      timestamp: new Date().toISOString()
+    });
+
+    // Optional: Send to external service (Sentry, LogRocket, etc.)
+  },
+
+  info: (message, context = {}) => {
+    console.info('[INFO]', message, {
+      ...context,
+      timestamp: new Date().toISOString()
+    });
+  },
+
+  warn: (message, context = {}) => {
+    console.warn('[WARN]', message, {
+      ...context,
+      timestamp: new Date().toISOString()
+    });
+  }
+};
+
+// Usage in API calls
+try {
+  const data = await createContact(contactData);
+  logger.info('Contact created', { contactId: data.id });
+  return data;
+} catch (error) {
+  logger.error('Failed to create contact', error, { contactData });
+  throw error;
+}
+```
+
+### Performance Monitoring
+
+```javascript
+// Track API call performance
+async function trackPerformance(operationName, operation) {
+  const startTime = performance.now();
+
+  try {
+    const result = await operation();
+    const duration = performance.now() - startTime;
+
+    logger.info('Operation completed', {
+      operation: operationName,
+      duration: `${duration.toFixed(2)}ms`
+    });
+
+    return result;
+  } catch (error) {
+    const duration = performance.now() - startTime;
+    logger.error('Operation failed', error, {
+      operation: operationName,
+      duration: `${duration.toFixed(2)}ms`
+    });
+    throw error;
+  }
+}
+
+// Usage
+const contacts = await trackPerformance(
+  'fetchContacts',
+  () => supabase.from('contacts').select('*')
+);
+```
+
+---
+
+## Backup & Recovery
+
+### Automated Backups
+
+Supabase provides automated backups based on your plan:
+
+| Plan | Backup Frequency | Retention |
+|------|------------------|-----------|
+| Free | Daily | 7 days |
+| Pro | Daily | 30 days |
+| Enterprise | Custom | Custom |
+
+### Manual Backup
+
+```bash
+# Using Supabase CLI
+npx supabase db dump -f backup.sql
+
+# Restore from backup
+npx supabase db reset --db-url "postgresql://..."
+psql -h db.your-project.supabase.co -U postgres -f backup.sql
+```
+
+### Point-in-Time Recovery (PITR)
+
+Available on Pro and Enterprise plans:
+
+```bash
+# Restore to specific timestamp
+npx supabase db restore --timestamp "2026-01-23 12:00:00"
+```
+
+### Data Export Strategies
+
+```javascript
+// Export contacts as CSV
+async function exportContactsToCSV() {
+  const { data: contacts } = await supabase
+    .from('contacts')
+    .select('first_name, last_name, email, phone, job_title')
+    .csv();
+
+  const blob = new Blob([contacts], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `contacts-${new Date().toISOString()}.csv`;
+  a.click();
+}
+
+// Export full database (server-side only)
+async function exportFullDatabase() {
+  // Use service role key - NEVER in client
+  const { data } = await supabaseAdmin
+    .from('contacts')
+    .select('*');
+
+  const { data: companies } = await supabaseAdmin
+    .from('companies')
+    .select('*');
+
+  return {
+    contacts,
+    companies,
+    exportedAt: new Date().toISOString()
+  };
+}
+```
+
+---
+
+## Migration Management
+
+### Migration File Structure
+
+```
+supabase/
+└── migrations/
+    ├── 001_initial_schema.sql
+    ├── 002_add_contact_indexes.sql
+    ├── 003_add_full_text_search.sql
+    └── 004_add_audit_triggers.sql
+```
+
+### Migration Best Practices
+
+1. **Always use transactions**
+```sql
+BEGIN;
+
+-- Your migration here
+ALTER TABLE contacts ADD COLUMN linkedin_url TEXT;
+
+COMMIT;
+```
+
+2. **Make migrations reversible**
+```sql
+-- Up migration (002_add_linkedin.sql)
+ALTER TABLE contacts ADD COLUMN linkedin_url TEXT;
+
+-- Down migration (002_add_linkedin_down.sql)
+ALTER TABLE contacts DROP COLUMN linkedin_url;
+```
+
+3. **Test migrations locally first**
+```bash
+# Test locally
+npx supabase migration up
+npx supabase migration down
+
+# Apply to staging
+npx supabase db push --project-ref staging-project-id
+
+# Apply to production
+npx supabase db push --project-ref prod-project-id
+```
+
+4. **Version control all migrations**
+```bash
+git add supabase/migrations/
+git commit -m "Add LinkedIn URL field to contacts"
+```
+
+### Schema Changes Workflow
+
+```
+1. Create migration file
+   └─► npx supabase migration new add_linkedin_field
+
+2. Write SQL changes
+   └─► Edit migration file
+
+3. Test locally
+   └─► npx supabase migration up
+
+4. Commit to version control
+   └─► git commit
+
+5. Apply to staging
+   └─► npx supabase db push --project-ref staging
+
+6. Verify staging
+   └─► Test in staging environment
+
+7. Apply to production
+   └─► npx supabase db push --project-ref prod
+
+8. Monitor production
+   └─► Check Supabase dashboard for errors
+```
+
+---
+
+## API Rate Limits & Quotas
+
+### Supabase Plan Limits
+
+| Resource | Free | Pro | Enterprise |
+|----------|------|-----|------------|
+| Database Size | 500 MB | 8 GB | Custom |
+| Bandwidth | 5 GB | 250 GB | Custom |
+| API Requests | Unlimited* | Unlimited* | Unlimited* |
+| Concurrent Connections | 60 | 200 | Custom |
+| Storage | 1 GB | 100 GB | Custom |
+
+*Subject to fair use policy
+
+### Rate Limiting Best Practices
+
+```javascript
+// Implement client-side rate limiting
+class RateLimiter {
+  constructor(maxRequests, timeWindow) {
+    this.maxRequests = maxRequests;
+    this.timeWindow = timeWindow;
+    this.requests = [];
+  }
+
+  async throttle(fn) {
+    const now = Date.now();
+    this.requests = this.requests.filter(time => now - time < this.timeWindow);
+
+    if (this.requests.length >= this.maxRequests) {
+      const oldestRequest = this.requests[0];
+      const waitTime = this.timeWindow - (now - oldestRequest);
+      await new Promise(resolve => setTimeout(resolve, waitTime));
+    }
+
+    this.requests.push(Date.now());
+    return fn();
+  }
+}
+
+// Usage: Max 10 requests per second
+const limiter = new RateLimiter(10, 1000);
+
+async function fetchWithRateLimit(query) {
+  return limiter.throttle(() =>
+    supabase.from('contacts').select(query)
+  );
+}
+```
+
+### Connection Pool Management
+
+```javascript
+// Supabase client automatically manages connections
+// But you can configure pool settings for server-side usage
+
+import { createClient } from '@supabase/supabase-js';
+
+const supabase = createClient(url, key, {
+  db: {
+    schema: 'public',
+  },
+  auth: {
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: true
+  },
+  global: {
+    headers: {
+      'x-application-name': 'simple-crm'
+    }
+  }
+});
+```
+
+---
+
 ## Future Considerations
 
 ### Potential Enhancements

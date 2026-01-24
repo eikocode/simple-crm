@@ -96,7 +96,7 @@ function InteractionForm({ contactId, companyId, contacts, onSuccess, onCancel }
             <option value="">No specific contact</option>
             {contacts.map((contact) => (
               <option key={contact.id} value={contact.id}>
-                {contact.firstName} {contact.lastName}
+                {contact.first_name} {contact.last_name}
               </option>
             ))}
           </select>

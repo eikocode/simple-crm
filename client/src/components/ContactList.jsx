@@ -40,10 +40,10 @@ function ContactList({ contacts, onDelete }) {
             <tr key={contact.id} className="hover:bg-gray-50">
               <td className="px-6 py-4 whitespace-nowrap">
                 <Link to={`/contacts/${contact.id}`} className="text-blue-600 hover:text-blue-800 font-medium">
-                  {contact.firstName} {contact.lastName}
+                  {contact.first_name} {contact.last_name}
                 </Link>
-                {contact.jobTitle && (
-                  <div className="text-sm text-gray-500">{contact.jobTitle}</div>
+                {contact.job_title && (
+                  <div className="text-sm text-gray-500">{contact.job_title}</div>
                 )}
               </td>
               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">

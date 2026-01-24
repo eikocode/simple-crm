@@ -103,7 +103,7 @@ function ContactDetail() {
           </button>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">
-              {contact.firstName} {contact.lastName}
+              {contact.first_name} {contact.last_name}
             </h1>
             {contact.company && (
               <Link to={`/companies/${contact.company.id}`} className="text-blue-600 hover:underline text-sm">
@@ -171,7 +171,7 @@ function ContactDetail() {
           </div>
           <div>
             <dt className="text-sm font-medium text-gray-500">Job Title</dt>
-            <dd className="mt-1 text-sm text-gray-900">{contact.jobTitle || '-'}</dd>
+            <dd className="mt-1 text-sm text-gray-900">{contact.job_title || '-'}</dd>
           </div>
           <div>
             <dt className="text-sm font-medium text-gray-500">Company</dt>
@@ -231,7 +231,7 @@ function ContactDetail() {
             <h2 className="text-lg font-medium text-gray-900 mb-4">Log Interaction</h2>
             <InteractionForm
               contactId={contact.id}
-              companyId={contact.companyId}
+              companyId={contact.company_id}
               onSuccess={() => {
                 setShowInteractionForm(false);
                 loadData();

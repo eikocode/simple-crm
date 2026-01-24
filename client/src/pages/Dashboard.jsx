@@ -177,7 +177,7 @@ function Dashboard() {
                     <div className="mt-1 text-sm text-gray-500">
                       {interaction.contact && (
                         <Link to={`/contacts/${interaction.contact.id}`} className="text-blue-600 hover:underline">
-                          {interaction.contact.firstName} {interaction.contact.lastName}
+                          {interaction.contact.first_name} {interaction.contact.last_name}
                         </Link>
                       )}
                       {interaction.contact && interaction.company && ' at '}

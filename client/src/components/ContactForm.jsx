@@ -16,13 +16,13 @@ function ContactForm({ contact, companies, defaultCompanyId, onSubmit, onCancel 
   useEffect(() => {
     if (contact) {
       setFormData({
-        firstName: contact.firstName || '',
-        lastName: contact.lastName || '',
+        firstName: contact.first_name || '',
+        lastName: contact.last_name || '',
         email: contact.email || '',
         phone: contact.phone || '',
-        jobTitle: contact.jobTitle || '',
+        jobTitle: contact.job_title || '',
         notes: contact.notes || '',
-        companyId: contact.companyId || ''
+        companyId: contact.company_id || ''
       });
     }
   }, [contact]);
